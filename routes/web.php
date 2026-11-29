@@ -16,7 +16,7 @@ use App\Http\Controllers\TutorObservations\TutorObservationController;
 use App\Http\Controllers\WorkshopTeacher\WorkshopTeacherController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+Route::redirect('/', '/login')->name('home');
 
 Route::middleware(['auth'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
