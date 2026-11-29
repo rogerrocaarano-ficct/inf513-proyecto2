@@ -2,7 +2,12 @@
 
 use App\Http\Controllers\Accounts\AccountController;
 use App\Http\Controllers\Auth\InitialPasswordController;
+use App\Http\Controllers\CommitteeReviews\CommitteeReviewController;
 use App\Http\Controllers\Committees\CommitteeController;
+use App\Http\Controllers\Defenses\DefenseController;
+use App\Http\Controllers\Defenses\DefenseReviewController;
+use App\Http\Controllers\Defenses\FormalDefenseReviewController;
+use App\Http\Controllers\GraduationProcesses\GraduationProcessArchiveController;
 use App\Http\Controllers\GraduationProcesses\GraduationProcessController;
 use App\Http\Controllers\ProjectProfiles\ProjectProfileController;
 use App\Http\Controllers\ProjectVersions\ProjectVersionController;
@@ -73,6 +78,45 @@ Route::middleware(['auth', 'can:versiones.observar'])->prefix('tutelados')->name
     Route::get('versiones/{projectVersion}', [TutorObservationController::class, 'version'])->name('version');
     Route::post('versiones/{projectVersion}/observaciones', [TutorObservationController::class, 'store'])->name('store');
     Route::get('versiones/{projectVersion}/archivo', [TutorObservationController::class, 'download'])->name('download');
+});
+
+// UC-008: Revisar versión del proyecto como tribunal
+Route::middleware(['auth', 'can:versiones.revisar'])->prefix('revisiones')->name('committee-reviews.')->group(function () {
+    Route::get('/', [CommitteeReviewController::class, 'index'])->name('index');
+    Route::get('versiones/{projectVersion}', [CommitteeReviewController::class, 'show'])->name('show');
+    Route::post('versiones/{projectVersion}/pronunciamiento', [CommitteeReviewController::class, 'store'])->name('store');
+    Route::get('versiones/{projectVersion}/archivo', [CommitteeReviewController::class, 'download'])->name('download');
+});
+
+// UC-009: Programar pre-defensa y defensa formal
+Route::middleware(['auth', 'can:defensas.programar'])->prefix('defensas')->name('defenses.')->group(function () {
+    Route::get('/', [DefenseController::class, 'index'])->name('index');
+    Route::post('/', [DefenseController::class, 'store'])->name('store');
+});
+
+// UC-010: Registrar observaciones de pre-defensa
+Route::middleware(['auth', 'can:pre-defensas.registrar'])->prefix('pre-defensas')->name('defense-reviews.')->group(function () {
+    Route::get('/', [DefenseReviewController::class, 'index'])->name('index');
+    Route::get('{defense}', [DefenseReviewController::class, 'show'])->name('show');
+    Route::get('{defense}/versiones/{projectVersion}/archivo', [DefenseReviewController::class, 'download'])->name('download');
+    Route::post('{defense}', [DefenseReviewController::class, 'store'])->name('store');
+});
+
+// UC-011: Registrar calificación
+Route::middleware(['auth', 'can:defensas.calificar'])->prefix('calificaciones')->name('formal-defense-reviews.')->group(function () {
+    Route::get('/', [FormalDefenseReviewController::class, 'index'])->name('index');
+    Route::get('{defense}', [FormalDefenseReviewController::class, 'show'])->name('show');
+    Route::get('{defense}/versiones/{projectVersion}/archivo', [FormalDefenseReviewController::class, 'download'])->name('download');
+    Route::post('{defense}', [FormalDefenseReviewController::class, 'store'])->name('store');
+});
+
+// UC-012: Archivar trámite de titulación
+Route::middleware(['auth', 'can:tramites.archivar'])->prefix('archivo-de-tramites')->name('graduation-archives.')->group(function () {
+    Route::get('/', [GraduationProcessArchiveController::class, 'index'])->name('index');
+    Route::get('{graduationProcess}', [GraduationProcessArchiveController::class, 'show'])->name('show');
+    Route::post('{graduationProcess}', [GraduationProcessArchiveController::class, 'store'])->name('store');
+    Route::get('{graduationProcess}/documentos/{requirementDocument}', [GraduationProcessArchiveController::class, 'document'])->name('documents');
+    Route::get('{graduationProcess}/versiones/{projectVersion}', [GraduationProcessArchiveController::class, 'version'])->name('versions');
 });
 
 require __DIR__.'/settings.php';
