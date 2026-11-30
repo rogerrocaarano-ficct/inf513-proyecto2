@@ -8,6 +8,9 @@ import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
+    // En producción los assets se sirven bajo el prefijo del sitio. VITE_BASE
+    // se exporta en compile.sh; en desarrollo se mantiene la raíz por defecto.
+    base: process.env.VITE_BASE ?? '/',
     plugins: lazyPlugins(() => [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],

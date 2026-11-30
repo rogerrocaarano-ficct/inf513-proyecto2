@@ -1,0 +1,40 @@
+# Este .htaccess se usa cuando el sitio se sirve desde .../grupo03sc/proyecto2
+# y la URL pública no incluye "/public". El entrypoint es el index.php de la
+# raíz, que delega en public/index.php para que Laravel calcule bien la ruta.
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+    RewriteBase /inf513/grupo03sc/proyecto2
+
+    # Nunca exponer secretos ni metadatos del repositorio.
+    RewriteRule (^|/)\.(?:env|git) - [F,L]
+
+    # Conservar cabeceras que Laravel/Fortify necesitan.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
+
+    # Ya se está en el front controller o dentro de public/: no reescribir.
+    RewriteRule ^index\.php$ - [L]
+    RewriteRule ^public(/|$) - [L]
+
+    # La raíz del proyecto.
+    RewriteRule ^$ index.php [L]
+
+    # Archivos reales (assets compilados, favicon, etc.) desde public/.
+    # El docroot del servidor no contiene el proyecto: se sirve mediante un
+    # Alias, así que se deriva la ruta física de REQUEST_FILENAME.
+    RewriteCond %{REQUEST_FILENAME} ^(.*/proyecto2)/(.*)$
+    RewriteCond %1/public/%2 -f
+    RewriteRule ^(.+)$ public/$1 [L]
+
+    # Resto de rutas al front controller.
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
