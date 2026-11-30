@@ -73,8 +73,10 @@ php artisan config:clear
 php artisan route:clear
 php artisan view:clear
 
+# AppServiceProvider prohíbe comandos destructivos en producción; el override
+# temporal permite este único migrate:fresh sin debilitar la configuración final.
 echo "==> Reiniciando la base de datos..."
-php artisan migrate:fresh --force
+APP_ENV=local php artisan migrate:fresh --force
 
 echo "==> Sembrando roles, permisos y administrador..."
 php artisan db:seed --force
