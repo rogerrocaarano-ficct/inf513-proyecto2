@@ -27,7 +27,10 @@
     RewriteRule ^$ index.php [L]
 
     # Archivos reales (assets compilados, favicon, etc.) desde public/.
-    RewriteCond %{DOCUMENT_ROOT}/inf513/grupo03sc/proyecto2/public/$1 -f
+    # El docroot del servidor no contiene el proyecto: se sirve mediante un
+    # Alias, así que se deriva la ruta física de REQUEST_FILENAME.
+    RewriteCond %{REQUEST_FILENAME} ^(.*/proyecto2)/(.*)$
+    RewriteCond %1/public/%2 -f
     RewriteRule ^(.+)$ public/$1 [L]
 
     # Resto de rutas al front controller.

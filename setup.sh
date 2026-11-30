@@ -84,6 +84,16 @@ php artisan db:seed --force
 echo "==> Compilando el frontend..."
 bash "$SCRIPT_DIR/compile.sh"
 
+echo "==> Accesos directos a los assets desde la raíz del sitio..."
+# El servidor publica el proyecto bajo un prefijo, pero Vite y los favicons
+# pueden pedir /build/... y /favicon.*; estos enlaces los resuelven sin tocar
+# la configuración de Apache.
+for asset_link in build favicon.ico favicon.svg apple-touch-icon.png; do
+    if [[ ! -e "$asset_link" ]]; then
+        ln -s "public/$asset_link" "$asset_link"
+    fi
+done
+
 echo "==> Enlace público de almacenamiento..."
 if ! php artisan storage:link --force; then
     echo "AVISO: no se pudo crear public/storage; revisa permisos o soporte de symlinks." >&2

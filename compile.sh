@@ -16,6 +16,11 @@ echo "==> Instalando dependencias de Node..."
 npm ci --no-audit --no-fund
 
 echo "==> Compilando assets..."
+# Los chunks dinámicos y las fuentes deben apuntar al prefijo público, no a '/'.
+if [[ -z "${VITE_BASE:-}" && -f .env ]]; then
+    VITE_BASE="$(grep -m1 '^VITE_BASE=' .env | cut -d= -f2- || true)"
+fi
+export VITE_BASE="${VITE_BASE:-/inf513/grupo03sc/proyecto2/build/}"
 npm run build
 
 echo "Listo: public/build actualizado."
