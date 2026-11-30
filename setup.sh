@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Instala la aplicación en el servidor: dependencias, base de datos desde cero,
+# datos iniciales y assets compilados. El código ya debe estar clonado.
+#
+# Uso: bash setup.sh [--yes]
+#   --yes  omite la confirmación del borrado de la base de datos.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+ASK_CONFIRMATION=1
+for argument in "$@"; do
+    case "$argument" in
+        -y|--yes) ASK_CONFIRMATION=0 ;;
+        *)
+            echo "ERROR: opción desconocida '$argument'. Uso: bash setup.sh [--yes]" >&2
+            exit 1
+            ;;
+    esac
+done
+
+require_command() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        echo "ERROR: se requiere '$1' en el PATH." >&2
+        exit 1
+    fi
+}
+
+require_command php
+require_command composer
+require_command node
+require_command npm
+
+if [[ ! -f .env ]]; then
+    cp .env.production.example .env
+    echo "Se creó .env desde .env.production.example."
+fi
+
+# Se genera antes de composer install para que artisan no sea necesario todavía.
+if ! grep -q '^APP_KEY=base64:' .env; then
+    generated_key="$(php -r "echo 'base64:'.base64_encode(random_bytes(32));")"
+    sed -i "s|^APP_KEY=.*|APP_KEY=${generated_key}|" .env
+    echo "Se generó APP_KEY."
+fi
+
+# Los valores pendientes se rechazan para no migrar con credenciales de ejemplo.
+if grep -q 'CAMBIAR_' .env; then
+    echo >&2
+    echo "ERROR: edita .env y completa los valores pendientes antes de continuar:" >&2
+    grep -n 'CAMBIAR_' .env >&2
+    echo >&2
+    echo "Marcadores: esquema, usuario y password de PostgreSQL, y email/password del administrador." >&2
+    exit 1
+fi
+
+echo "ADVERTENCIA: migrate:fresh elimina todas las tablas y sus datos actuales."
+if [[ "$ASK_CONFIRMATION" -eq 1 ]]; then
+    read -r -p "¿Continuar? [s/N] " answer
+    if [[ ! "$answer" =~ ^[sS]$ ]]; then
+        echo "Cancelado."
+        exit 0
+    fi
+fi
+
+echo "==> Instalando dependencias PHP..."
+composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+
+echo "==> Limpiando cachés existentes..."
+php artisan optimize:clear
+
+echo "==> Reiniciando la base de datos..."
+php artisan migrate:fresh --force
+
+echo "==> Sembrando roles, permisos y administrador..."
+php artisan db:seed --force
+
+echo "==> Compilando el frontend..."
+bash "$SCRIPT_DIR/compile.sh"
+
+echo "==> Enlace público de almacenamiento..."
+if ! php artisan storage:link --force; then
+    echo "AVISO: no se pudo crear public/storage; revisa permisos o soporte de symlinks." >&2
+fi
+
+echo "==> Permisos de escritura..."
+if ! chmod -R ug+rwX storage bootstrap/cache; then
+    echo "AVISO: no se pudieron ajustar los permisos; revísalos manualmente." >&2
+fi
+
+echo "==> Cacheando configuración, rutas y vistas..."
+php artisan optimize
+
+echo
+echo "Listo: base de datos, datos iniciales y assets preparados."
+echo "Si cambias .env más adelante, ejecuta: php artisan optimize:clear && php artisan optimize"
