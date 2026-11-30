@@ -7,6 +7,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -35,6 +36,21 @@ test('the menu shows only the options the permissions of the user role enable (F
             ->where('menu.0.title', 'Inicio')
             ->where('menu.1.title', 'Cuentas de usuario')
             ->count('menu', 2));
+});
+
+test('the menu keeps the site prefix when APP_URL has a subdirectory', function () {
+    config(['app.url' => 'https://www.tecnoweb.org.bo/inf513/grupo03sc/proyecto2']);
+    $this->app->getProvider(AppServiceProvider::class)->configureRootUrl();
+
+    $administrator = User::factory()->systemAdministrator()->create();
+
+    $this->actingAs($administrator)
+        ->get('https://www.tecnoweb.org.bo/dashboard')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where(
+            'menu',
+            fn ($menu) => collect($menu)->pluck('href')->contains('/inf513/grupo03sc/proyecto2/cuentas')
+        ));
 });
 
 test('the menu of a user with several roles is the union of their options (UC-018 BR-006, ADR-005)', function () {

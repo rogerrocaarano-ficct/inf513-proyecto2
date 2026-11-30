@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -26,7 +27,21 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureRootUrl();
         $this->configureAuthorization();
+    }
+
+    /**
+     * Keep generated URLs inside the path prefix when the site is served from a subdirectory.
+     */
+    public function configureRootUrl(): void
+    {
+        $appUrl = (string) config('app.url');
+        $path = parse_url($appUrl, PHP_URL_PATH);
+
+        if (is_string($path) && $path !== '' && $path !== '/') {
+            URL::useOrigin(rtrim($appUrl, '/'));
+        }
     }
 
     /**

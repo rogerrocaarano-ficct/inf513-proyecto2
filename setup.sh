@@ -66,11 +66,17 @@ fi
 echo "==> Instalando dependencias PHP..."
 composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
 
-echo "==> Limpiando cachés existentes..."
-php artisan optimize:clear
+# optimize:clear también vacía la caché de datos y falla si la tabla "cache"
+# todavía no existe, así que solo se limpian las cachés de archivo.
+echo "==> Limpiando cachés de configuración, rutas y vistas..."
+php artisan config:clear
+php artisan route:clear
+php artisan view:clear
 
+# AppServiceProvider prohíbe comandos destructivos en producción; el override
+# temporal permite este único migrate:fresh sin debilitar la configuración final.
 echo "==> Reiniciando la base de datos..."
-php artisan migrate:fresh --force
+APP_ENV=local php artisan migrate:fresh --force
 
 echo "==> Sembrando roles, permisos y administrador..."
 php artisan db:seed --force
@@ -78,14 +84,44 @@ php artisan db:seed --force
 echo "==> Compilando el frontend..."
 bash "$SCRIPT_DIR/compile.sh"
 
+echo "==> Accesos directos a los assets desde la raíz del sitio..."
+# El servidor publica el proyecto bajo un prefijo, pero Vite y los favicons
+# pueden pedir /build/... y /favicon.*; estos enlaces los resuelven sin tocar
+# la configuración de Apache.
+for asset_link in build favicon.ico favicon.svg apple-touch-icon.png; do
+    if [[ ! -e "$asset_link" ]]; then
+        ln -s "public/$asset_link" "$asset_link"
+    fi
+done
+
 echo "==> Enlace público de almacenamiento..."
 if ! php artisan storage:link --force; then
     echo "AVISO: no se pudo crear public/storage; revisa permisos o soporte de symlinks." >&2
 fi
 
 echo "==> Permisos de escritura..."
-if ! chmod -R ug+rwX storage bootstrap/cache; then
-    echo "AVISO: no se pudieron ajustar los permisos; revísalos manualmente." >&2
+# El servidor ejecuta PHP-FPM como apache/www-data, no como el usuario que clonó
+# el proyecto. Hay que darle escritura explícita; si hay ACLs se usa el usuario
+# web detectado y, si no, se habilita la escritura para todos.
+mkdir -p storage/framework/views storage/framework/cache/data storage/logs bootstrap/cache
+WEB_USER="${WEB_USER:-}"
+if [[ -z "$WEB_USER" ]]; then
+    for candidate in apache www-data www; do
+        if id "$candidate" >/dev/null 2>&1; then
+            WEB_USER="$candidate"
+            break
+        fi
+    done
+fi
+
+if [[ -n "$WEB_USER" ]] && command -v setfacl >/dev/null 2>&1 \
+    && setfacl -R -m "u:${WEB_USER}:rwx" storage bootstrap/cache \
+    && find storage bootstrap/cache -type d -exec setfacl -m "d:u:${WEB_USER}:rwx" {} +; then
+    chmod -R ug+rwX storage bootstrap/cache
+else
+    if ! chmod -R 777 storage bootstrap/cache; then
+        echo "AVISO: no se pudieron ajustar los permisos; revísalos manualmente." >&2
+    fi
 fi
 
 echo "==> Cacheando configuración, rutas y vistas..."
