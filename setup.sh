@@ -66,8 +66,12 @@ fi
 echo "==> Instalando dependencias PHP..."
 composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
 
-echo "==> Limpiando cachés existentes..."
-php artisan optimize:clear
+# optimize:clear también vacía la caché de datos y falla si la tabla "cache"
+# todavía no existe, así que solo se limpian las cachés de archivo.
+echo "==> Limpiando cachés de configuración, rutas y vistas..."
+php artisan config:clear
+php artisan route:clear
+php artisan view:clear
 
 echo "==> Reiniciando la base de datos..."
 php artisan migrate:fresh --force
