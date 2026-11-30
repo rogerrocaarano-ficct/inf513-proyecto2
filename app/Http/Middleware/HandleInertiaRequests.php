@@ -77,10 +77,20 @@ class HandleInertiaRequests extends Middleware
                 || $this->isCurrentCommitteeMember($user))
             ->map(fn (MenuItem $item): array => [
                 'title' => $item->title,
-                'href' => route($item->route_name, absolute: false),
+                'href' => $this->pathForRoute($item->route_name),
                 'icon' => $item->icon,
             ])
             ->all());
+    }
+
+    /**
+     * The path of a named route, including the subdirectory where the site is published.
+     */
+    private function pathForRoute(string $routeName): string
+    {
+        $path = parse_url(route($routeName), PHP_URL_PATH);
+
+        return is_string($path) ? $path : '/';
     }
 
     /**
