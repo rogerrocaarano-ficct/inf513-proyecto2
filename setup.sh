@@ -90,8 +90,28 @@ if ! php artisan storage:link --force; then
 fi
 
 echo "==> Permisos de escritura..."
-if ! chmod -R ug+rwX storage bootstrap/cache; then
-    echo "AVISO: no se pudieron ajustar los permisos; revísalos manualmente." >&2
+# El servidor ejecuta PHP-FPM como apache/www-data, no como el usuario que clonó
+# el proyecto. Hay que darle escritura explícita; si hay ACLs se usa el usuario
+# web detectado y, si no, se habilita la escritura para todos.
+mkdir -p storage/framework/views storage/framework/cache/data storage/logs bootstrap/cache
+WEB_USER="${WEB_USER:-}"
+if [[ -z "$WEB_USER" ]]; then
+    for candidate in apache www-data www; do
+        if id "$candidate" >/dev/null 2>&1; then
+            WEB_USER="$candidate"
+            break
+        fi
+    done
+fi
+
+if [[ -n "$WEB_USER" ]] && command -v setfacl >/dev/null 2>&1 \
+    && setfacl -R -m "u:${WEB_USER}:rwx" storage bootstrap/cache \
+    && find storage bootstrap/cache -type d -exec setfacl -m "d:u:${WEB_USER}:rwx" {} +; then
+    chmod -R ug+rwX storage bootstrap/cache
+else
+    if ! chmod -R 777 storage bootstrap/cache; then
+        echo "AVISO: no se pudieron ajustar los permisos; revísalos manualmente." >&2
+    fi
 fi
 
 echo "==> Cacheando configuración, rutas y vistas..."
