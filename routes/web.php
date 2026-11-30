@@ -16,7 +16,9 @@ use App\Http\Controllers\TutorObservations\TutorObservationController;
 use App\Http\Controllers\WorkshopTeacher\WorkshopTeacherController;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/login')->name('home');
+// La redirección es relativa para conservar el prefijo cuando el sitio se sirve
+// desde un subdirectorio (por ejemplo /inf513/grupo03sc/proyecto2).
+Route::redirect('/', 'login')->name('home');
 
 Route::middleware(['auth'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
